@@ -66,7 +66,7 @@
     <!-- Firebase SDKs -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-        import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+        import { getAuth, signInWithEmailAndPassword, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 
        const firebaseConfig = {
   apiKey: "AIzaSyCn7GUkOaFO4l0x1zM5mwW4hFkW2ISxR10",
@@ -80,6 +80,43 @@
 
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
+
+        // Send a Firebase password-reset email only when the user requests it.
+        window.resetAdminPassword = async () => {
+            const email = (document.getElementById('email')?.value || '').trim().toLowerCase();
+            const resetButton = document.getElementById('resetPasswordButton');
+            if (!email) {
+                alert('Please enter your admin email first.');
+                document.getElementById('email')?.focus();
+                return;
+            }
+            if (resetButton) {
+                resetButton.disabled = true;
+                resetButton.textContent = 'Sending...';
+            }
+            try {
+                await sendPasswordResetEmail(auth, email);
+                alert('If this email is registered, Firebase has sent a password-reset link. Check Inbox and Spam. Your password will not change until you open the link and choose a new password.');
+            } catch (error) {
+                console.error('PaliaAPK HUB password reset failed:', {
+                    code: error?.code || 'unknown',
+                    message: error?.message || 'No Firebase message returned'
+                });
+                const messages = {
+                    'auth/invalid-email': 'Please enter a valid email address.',
+                    'auth/user-not-found': 'No account was found for this email in the configured Firebase project.',
+                    'auth/too-many-requests': 'Too many requests. Please wait and try again.',
+                    'auth/unauthorized-continue-uri': 'Firebase password-reset email settings need to be checked.'
+                };
+                const code = error?.code || '';
+                alert('Password reset failed' + (code ? ' (' + code + ')' : '') + ': ' + (messages[code] || error?.message || 'Please try again.'));
+            } finally {
+                if (resetButton) {
+                    resetButton.disabled = false;
+                    resetButton.textContent = 'Forgot Password?';
+                }
+            }
+        };
 
         // Admin email/password login with clear Firebase diagnostics.
         window.loginAdmin = async () => {
@@ -143,6 +180,7 @@
         <input type="email" id="email" placeholder="Admin Email" class="w-full p-4 mb-4 bg-gray-100 rounded-xl outline-none">
         <input type="password" id="password" placeholder="Password" class="w-full p-4 mb-6 bg-gray-100 rounded-xl outline-none">
         <button onclick="loginAdmin()" class="w-full bg-slate-900 text-white py-4 rounded-xl font-bold hover:bg-green-600 transition">Login Securely</button>
+        <button id="resetPasswordButton" type="button" onclick="resetAdminPassword()" class="w-full mt-3 text-sm font-semibold text-green-700 hover:underline">Forgot Password?</button>
         <p class="text-center text-xs text-gray-400 mt-6">&copy; 2026 PaliaAPK HUB Admin System</p>
     </div>
 
