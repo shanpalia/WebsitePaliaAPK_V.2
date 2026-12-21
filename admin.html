@@ -81,21 +81,57 @@
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
 
-        // Login Function
+        // Admin email/password login with clear Firebase diagnostics.
         window.loginAdmin = async () => {
-            const email = document.getElementById('email').value;
-            const password = document.getElementById('password').value;
+            const emailInput = document.getElementById('email');
+            const passwordInput = document.getElementById('password');
+            const loginButton = document.querySelector('button[onclick="loginAdmin()"]');
+            const email = (emailInput?.value || '').trim().toLowerCase();
+            const password = passwordInput?.value || '';
+
+            if (!email || !password) {
+                alert('Please enter both your admin email and password.');
+                return;
+            }
+
+            if (loginButton) {
+                loginButton.disabled = true;
+                loginButton.textContent = 'Checking...';
+            }
+
             try {
-            const userCredential = await signInWithEmailAndPassword(auth, email, password);
-
-sessionStorage.setItem("adminLoggedIn","true");
-
-// Keep the Firebase session active so protected Cloudflare uploads
-// can obtain a short-lived Firebase ID token on admin pages.
-
-window.location.replace("dashboard.html"); // Yahan se aap main admin panel par jayenge
+                const credential = await signInWithEmailAndPassword(auth, email, password);
+                // Keep the Firebase session active for protected admin operations.
+                sessionStorage.setItem('adminLoggedIn', 'true');
+                sessionStorage.setItem('adminUid', credential.user.uid);
+                window.location.replace('dashboard.html');
             } catch (error) {
-                alert("Invalid Credentials: " + error.message);
+                console.error('PaliaAPK HUB admin sign-in failed:', {
+                    code: error?.code || 'unknown',
+                    message: error?.message || 'No Firebase message returned'
+                });
+
+                const messages = {
+                    'auth/invalid-credential': 'Firebase did not accept this email/password pair. Confirm that this exact email is registered in the Firebase project configured on this page and that the password is correct.',
+                    'auth/invalid-login-credentials': 'Firebase did not accept this email/password pair. Confirm the registered email and password.',
+                    'auth/user-not-found': 'This email is not registered in the configured Firebase Authentication project.',
+                    'auth/wrong-password': 'The password was not accepted by Firebase.',
+                    'auth/user-disabled': 'This Firebase user account is disabled.',
+                    'auth/too-many-requests': 'Too many sign-in attempts. Wait a while and try again.',
+                    'auth/network-request-failed': 'Network error. Check your internet connection and try again.',
+                    'auth/operation-not-allowed': 'Email/Password sign-in is disabled in Firebase Authentication settings.',
+                    'auth/invalid-api-key': 'The Firebase API key on this page is invalid. Check the web app configuration in Firebase Console.',
+                    'auth/unauthorized-domain': 'This website domain is not authorized in Firebase Authentication settings.'
+                };
+
+                const code = error?.code || '';
+                const message = messages[code] || (error?.message || 'Login failed. Check the browser console for the Firebase error code.');
+                alert('Admin login failed' + (code ? ' (' + code + ')' : '') + ':\n' + message);
+            } finally {
+                if (loginButton) {
+                    loginButton.disabled = false;
+                    loginButton.textContent = 'Login Securely';
+                }
             }
         };
     </script>
